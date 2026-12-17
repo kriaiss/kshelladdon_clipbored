@@ -14,11 +14,13 @@ class ClipboardTab(QWidget):
         layout.addWidget(self.input)
         
         self.scroll = QScrollArea()
+        self.scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.scroll.setStyleSheet("QScrollArea { background: transparent; }")
         
         self.container = QWidget()
+        self.container.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.container.setObjectName("ClipContainer")
         self.container.setStyleSheet("QWidget#ClipContainer { background: transparent; }")
         self.card_layout = QVBoxLayout(self.container)
@@ -27,11 +29,26 @@ class ClipboardTab(QWidget):
         layout.addWidget(self.scroll)
         
         self.history = deque(maxlen=100)
+        try:
+            import AppKit
+            self._pb = AppKit.NSPasteboard.generalPasteboard()
+            self._last_change_count = None
+        except Exception:
+            self._pb = None
+            self._last_change_count = None
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.sync_clip)
         self.timer.start(800)
         
         self.update_display()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        QTimer.singleShot(0, self.input.setFocus)
+
+    def mousePressEvent(self, event):
+        self.input.setFocus()
+        super().mousePressEvent(event)
 
     def reset_search(self):
         self.input.clear()
@@ -40,7 +57,8 @@ class ClipboardTab(QWidget):
         self.refresh_list()
         try:
             import AppKit
-            is_dark = AppKit.NSUserDefaults.standardUserDefaults().stringForKey_("AppleInterfaceStyle") == "Dark"
+            defaults = AppKit.NSUserDefaults.standardUserDefaults()
+            is_dark = defaults.stringForKey_("AppleInterfaceStyle") == "Dark" if defaults else True
             text = "#ffffff" if is_dark else "#000000"
             btn_bg = "rgba(255, 255, 255, 15)" if is_dark else "rgba(0, 0, 0, 10)"
             
@@ -66,6 +84,14 @@ class ClipboardTab(QWidget):
             pass
 
     def sync_clip(self):
+        if getattr(self, "_pb", None) is not None:
+            try:
+                cnt = self._pb.changeCount()
+                if cnt == self._last_change_count:
+                    return
+                self._last_change_count = cnt
+            except Exception:
+                pass
         text = QApplication.clipboard().text().strip()
         if not text or len(text) > 100000: 
             return
@@ -97,11 +123,13 @@ class ClipboardTab(QWidget):
             btn_copy = QPushButton("copy")
             btn_copy.setObjectName("ClipCopyBtn")
             btn_copy.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_copy.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn_copy.clicked.connect(lambda ch, x=original_text: self.copy_and_hide(x))
             
             btn_rm = QPushButton("remove")
             btn_rm.setObjectName("ClipRemoveBtn")
             btn_rm.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_rm.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn_rm.clicked.connect(lambda ch, x=original_text: self.remove_item(x))
             
             l.addWidget(txt)
@@ -120,6 +148,11 @@ class ClipboardTab(QWidget):
                 QApplication.clipboard().setText(self.history[0])
             else:
                 QApplication.clipboard().setText("")
+            if getattr(self, "_pb", None) is not None:
+                try:
+                    self._last_change_count = self._pb.changeCount()
+                except Exception:
+                    pass
             self.timer.start(800)
             
         self.refresh_list()
@@ -127,6 +160,11 @@ class ClipboardTab(QWidget):
     def copy_and_hide(self, text):
         self.timer.stop()
         QApplication.clipboard().setText(text)
+        if getattr(self, "_pb", None) is not None:
+            try:
+                self._last_change_count = self._pb.changeCount()
+            except Exception:
+                pass
         if text in self.history: 
             self.history.remove(text)
         self.history.appendleft(text)
@@ -160,7 +198,8 @@ class Plugin:
         return []
         
     def update_theme(self):
-        pass
+        if self.widget and hasattr(self.widget, "update_display"):
+            self.widget.update_display()
 
     def unload(self):
         if self.widget:

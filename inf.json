@@ -1,7 +1,15 @@
 {
   "name": "kshelladdon clipbored",
   "author": "kriaiss",
-  "version": "1.0.0",
-  "description": "clipboard manager and history tab for kshell",
-  "dependencies": []
+  "version": "1.0.1",
+  "ktools_version": "2.0.0",
+  "description": "searchable session clipboard history tab for kshell",
+  "readme": "searchable session clipboard text history tab inside `kshell`.\n\n**highlights:**\n- **automatic history**: collects up to 100 unique copied text entries during your session without duplicates\n- **live search**: filter saved snippets instantly as you type\n- **card actions**: click `copy` to place an item back on the clipboard (closing `kshell`) or `remove` to delete it\n\n**requires:** `kshell` · **dependencies:** none",
+  "preview": "clipbored_dark.png",
+  "screenshots": [
+    "clipbored_dark.png",
+    "clipbored_light.png"
+  ],
+  "dependencies": [],
+  "preserve": []
 }
